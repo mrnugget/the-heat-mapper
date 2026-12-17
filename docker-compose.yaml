@@ -1,7 +1,7 @@
 services:
   prometheus:
     restart: always
-    image: prom/prometheus:v3.15.0
+    image: prom/prometheus:v3.16.0
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro
@@ -26,7 +26,7 @@ services:
 
   node-exporter:
     restart: always
-    image: prom/node-exporter:v1.12.1
+    image: prom/node-exporter:v1.13.1
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro
@@ -44,7 +44,7 @@ services:
   grafana:
     container_name: the-heat-mapper_grafana_1
     restart: always
-    image: grafana/grafana:13.2.4
+    image: grafana/grafana:13.3.2
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=collabnix
       - GF_PLUGINS_PREINSTALL_SYNC=grafana-clock-panel
@@ -69,7 +69,7 @@ services:
       - "host.docker.internal:host-gateway" 
 
   unpoller:
-    image: golift/unifi-poller:v5.6.3
+    image: golift/unifi-poller:v5.10.2
     restart: unless-stopped
     ports:
       - '9130:9130'
