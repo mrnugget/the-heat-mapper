@@ -10,7 +10,7 @@ services:
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--web.enable-admin-api"
-      - "--storage.tsdb.retention.time=28d"
+      - "--storage.tsdb.retention.time=365d"
     expose:
       - 9090
     ports:
