@@ -207,12 +207,15 @@
         "reduceOptions": {"calcs": ["last"], "fields": "", "values": false},
         "textMode": "auto"
       },
-      "title": "Kosten heute (geschätzt)",
+      "title": "Kosten letzte 24 h (geschätzt)",
+      "description": "Differenz der Lebenszeit-Zählerstände über 24 Stunden, ohne Reset-Korrektur; geschätzt mit 0,35 €/kWh. Kein Kalendertag. Ein echter Zählerwechsel muss separat behandelt werden.",
       "type": "stat",
       "targets": [
         {
           "datasource": {"type": "prometheus", "uid": "Iwt-A3gRz"},
-          "expr": "sum(increase(total_kwh{exported_job=\"meter\", node=~\"light|heating\"}[1d])) * 0.35",
+          "expr": "sum(total_kwh{exported_job=\"meter\", node=~\"light|heating\"} - total_kwh{exported_job=\"meter\", node=~\"light|heating\"} offset 1d) * 0.35",
+          "instant": true,
+          "range": false,
           "refId": "A"
         }
       ]
@@ -245,22 +248,27 @@
           },
           "mappings": [],
           "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]},
+          "min": 0,
           "unit": "kwatth"
         },
         "overrides": []
       },
-      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 17},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 23},
       "id": 6,
       "options": {
         "legend": {"calcs": ["sum"], "displayMode": "table", "placement": "right", "showLegend": true},
         "tooltip": {"mode": "multi", "sort": "desc"}
       },
-      "title": "Tagesverbrauch (kWh)",
+      "title": "Tagesverbrauch (kWh, UTC)",
+      "description": "Abgeschlossene UTC-Tage, jeweils am Periodenende dargestellt (00:00 UTC = 01:00 MEZ / 02:00 MESZ). Differenz der Lebenszeit-Zählerstände ohne Extrapolation oder Reset-Korrektur. Fehlende Endpunkte bleiben Lücken; Legende summiert nur die dargestellten vollständigen Perioden.",
+      "interval": "1d",
+      "maxDataPoints": 10000,
       "type": "timeseries",
       "targets": [
         {
           "datasource": {"type": "prometheus", "uid": "Iwt-A3gRz"},
-          "expr": "increase(total_kwh{exported_job=\"meter\", node=~\"light|heating\"}[1d])",
+          "expr": "(total_kwh{exported_job=\"meter\", node=~\"light|heating\"} - total_kwh{exported_job=\"meter\", node=~\"light|heating\"} offset 1d) and on() (hour() == 0) and on() (vector(time()) >= ${__from} / 1000) and on() (vector(time()) <= ${__to} / 1000)",
+          "interval": "1d",
           "legendFormat": "{{node}}",
           "refId": "A"
         }
@@ -294,22 +302,27 @@
           },
           "mappings": [],
           "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]},
+          "min": 0,
           "unit": "kwatth"
         },
         "overrides": []
       },
-      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 25},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 31},
       "id": 21,
       "options": {
         "legend": {"calcs": ["sum"], "displayMode": "table", "placement": "right", "showLegend": true},
         "tooltip": {"mode": "multi", "sort": "desc"}
       },
       "title": "Stündlicher Verbrauch (kWh)",
+      "description": "Abgeschlossene volle Stunden, dargestellt am Periodenende. Direkte Zählerstandsdifferenz; keine Reset-Korrektur. Die drei Wiederanlauf-Stunden mit gespeichertem Periodenende 02.11.2026 09:00–11:00 UTC bleiben ausdrücklich unbekannt. Legende summiert nur bekannte, dargestellte Stunden.",
+      "interval": "1h",
+      "maxDataPoints": 10000,
       "type": "timeseries",
       "targets": [
         {
           "datasource": {"type": "prometheus", "uid": "Iwt-A3gRz"},
-          "expr": "increase(total_kwh{exported_job=\"meter\", node=~\"light|heating\"}[1h])",
+          "expr": "((total_kwh{exported_job=\"meter\", node=~\"light|heating\"} - total_kwh{exported_job=\"meter\", node=~\"light|heating\"} offset 1h) unless on() ((vector(time()) > 1793606400) <= 1793617200)) and on() (vector(time()) >= ${__from} / 1000) and on() (vector(time()) <= ${__to} / 1000)",
+          "interval": "1h",
           "legendFormat": "{{node}}",
           "refId": "A"
         }
@@ -321,27 +334,30 @@
         "defaults": {
           "color": {"mode": "palette-classic"},
           "mappings": [],
-          "unit": "percent"
+          "unit": "kwatth"
         },
         "overrides": [
           {"matcher": {"id": "byName", "options": "light"}, "properties": [{"id": "color", "value": {"fixedColor": "green", "mode": "fixed"}}]},
           {"matcher": {"id": "byName", "options": "heating"}, "properties": [{"id": "color", "value": {"fixedColor": "orange", "mode": "fixed"}}]}
         ]
       },
-      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 33},
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 39},
       "id": 22,
       "options": {
         "legend": {"displayMode": "table", "placement": "right", "showLegend": true, "values": ["percent", "value"]},
         "pieType": "donut",
-        "reduceOptions": {"calcs": ["sum"], "fields": "", "values": false},
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
         "tooltip": {"mode": "single", "sort": "none"}
       },
       "title": "Verhältnis Licht / Heizung",
+      "description": "Eine einzelne Differenz zwischen letztem und erstem verfügbarem Messwert im gewählten Zeitraum. Werte in kWh; Prozentanteile berechnet Grafana aus diesen Energiemengen. Keine Summierung überlappender Zeitfenster. Außerhalb der Aufbewahrungsdauer zählt nur der verfügbare Teil; bei fehlenden Daten an den Grenzen ist dies kein vollständiger Zeitraum.",
       "type": "piechart",
       "targets": [
         {
           "datasource": {"type": "prometheus", "uid": "Iwt-A3gRz"},
-          "expr": "increase(total_kwh{exported_job=\"meter\", node=~\"light|heating\"}[$__range])",
+          "expr": "last_over_time(total_kwh{exported_job=\"meter\", node=~\"light|heating\"}[$__range]) - first_over_time(total_kwh{exported_job=\"meter\", node=~\"light|heating\"}[$__range])",
+          "instant": true,
+          "range": false,
           "legendFormat": "{{node}}",
           "refId": "A"
         }
@@ -375,28 +391,53 @@
           },
           "mappings": [],
           "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]},
+          "min": 0,
           "unit": "kwatth"
         },
         "overrides": []
       },
-      "gridPos": {"h": 8, "w": 16, "x": 8, "y": 33},
+      "gridPos": {"h": 8, "w": 16, "x": 8, "y": 39},
       "id": 23,
       "options": {
+        "xField": "Woche",
+        "orientation": "vertical",
+        "stacking": "normal",
+        "groupWidth": 0.65,
+        "barWidth": 0.9,
+        "showValue": "always",
         "legend": {"calcs": ["sum"], "displayMode": "table", "placement": "right", "showLegend": true},
         "tooltip": {"mode": "multi", "sort": "desc"}
       },
-      "title": "Wochenverbrauch (kWh)",
-      "type": "timeseries",
-      "interval": "1w",
+      "title": "Wochenverbrauch (kWh, abgeschlossene UTC-Wochen)",
+      "description": "Jeder Balken ist eine abgeschlossene Woche von Montag 00:00 UTC bis zum folgenden Montag 00:00 UTC. Die Kategorie nennt Kalenderwoche und Wochenbeginn, nicht den Messzeitpunkt am folgenden Montag. Angezeigt werden Wochen, deren Ende im gewählten Zeitraum liegt. Direkte, unveränderte Zählerstandsdifferenzen; fehlende Wochen werden nicht als Null dargestellt.",
+      "type": "barchart",
+      "transformations": [
+        {"id": "joinByField", "options": {"byField": "Time", "mode": "outer"}},
+        {"id": "calculateField", "options": {"mode": "binary", "binary": {"left": "Time", "operator": "-", "right": "604800000"}, "alias": "Woche", "replaceFields": false}},
+        {"id": "convertFieldType", "options": {"conversions": [{"targetField": "Woche", "destinationType": "time"}]}},
+        {"id": "formatTime", "options": {"timeField": "Woche", "outputFormat": "[KW] WW [· ab] DD.MM.YYYY", "timezone": "UTC"}}
+      ],
+      "interval": "1d",
+      "maxDataPoints": 10000,
       "targets": [
         {
           "datasource": {"type": "prometheus", "uid": "Iwt-A3gRz"},
-          "expr": "increase(total_kwh{exported_job=\"meter\", node=~\"light|heating\"}[1w])",
+          "expr": "(total_kwh{exported_job=\"meter\", node=~\"light|heating\"} - total_kwh{exported_job=\"meter\", node=~\"light|heating\"} offset 1w) and on() (day_of_week() == 1) and on() (hour() == 0) and on() (vector(time()) >= ${__from} / 1000) and on() (vector(time()) <= ${__to} / 1000)",
           "legendFormat": "{{node}}",
           "refId": "A",
-          "interval": "1w"
+          "interval": "1d"
         }
       ]
+    },
+    {
+      "id": 24,
+      "type": "text",
+      "title": "Zeiträume und Datenlücke am 02.11.2026",
+      "gridPos": {"h": 6, "w": 24, "x": 0, "y": 17},
+      "options": {
+        "mode": "markdown",
+        "content": "**Keine Verbrauchsspitze:** Beim Wiederanlauf am 02.11. fielen gespeicherte Zählerstände kurz um 1 kWh zurück. Die Rohdaten bleiben unverändert.\n\n**Stunden unbekannt:** Perioden mit gespeichertem Ende 02.11. 09:00–11:00 UTC (10:00–12:00 MEZ) bleiben Lücken; die damalige Systemuhr war vor NTP falsch. Tages-/Wochendifferenzen bleiben nutzbar, wenn beide Endpunkte außerhalb der Störung liegen.\n\n**Perioden:** Stunden- und Tagesbalken stehen am Periodenende; Wochenbalken nennen Kalenderwoche und Wochenbeginn (Mo–Mo UTC). Keine überlappenden Summen. UTC-Tagesgrenzen sind 01:00 MEZ / 02:00 MESZ, nicht Berliner Mitternacht. Legenden summieren nur sichtbare, bekannte Perioden. Der Kreis zeigt die Differenz der verfügbaren Randmessungen im gewählten Zeitraum in kWh und deren Anteile. Echte Zählerwechsel müssen gesondert behandelt werden."
+      }
     }
   ],
   "refresh": "30s",
@@ -405,7 +446,7 @@
   "templating": {"list": []},
   "time": {"from": "now-7d", "to": "now"},
   "timepicker": {},
-  "timezone": "browser",
+  "timezone": "utc",
   "title": "Stromzähler",
   "uid": "electricity-meter",
   "version": 2
